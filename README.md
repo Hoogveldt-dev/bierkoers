@@ -2,12 +2,10 @@
 
 De broncode van [bierkoers.nl](https://bierkoers.nl): een kaart met de prijs van een pils per kroeg, gepresenteerd als een beurs. Spelers geven prijzen door, bevestigen die van anderen en spelen zo samen hun stad vrij.
 
-Deze repository bevat alleen de app. Ontwikkeling gebeurt elders; deze kopie wordt af en toe bijgewerkt, zodat iedereen kan meelezen en verbeteringen kan voorstellen.
-
 ## Meedenken
 
 - **Een fout of een idee?** Open een [issue](../../issues). Zet erbij op welk toestel en in welke browser je het zag.
-- **Een verbetering in de code?** Een pull request is welkom. Hij wordt niet hier samengevoegd maar met de hand overgenomen in de hoofdversie; je naam komt dan in de beschrijving van die wijziging.
+- **Een verbetering in de code?** Een pull request is welkom. Je naam komt dan in de beschrijving van die wijziging.
 - **Een beveiligingsprobleem?** Meld het niet in een issue, maar mail naar [proost@bierkoers.nl](mailto:proost@bierkoers.nl).
 
 Teksten in de app en in issues zijn bij voorkeur Nederlands; Engels mag ook.
@@ -39,4 +37,4 @@ Open daarna `http://localhost:8765`. De app praat dan met de echte database: wat
 
 ## English
 
-The source of [bierkoers.nl](https://bierkoers.nl), a crowd-sourced map of beer prices per bar, shown as a stock exchange. This repository contains the app only and is updated from time to time. Bug reports and ideas are welcome as issues; pull requests are reviewed and copied over by hand. Please report security issues by email to proost@bierkoers.nl, not in an issue.
+The source of [bierkoers.nl](https://bierkoers.nl), a crowd-sourced map of beer prices per bar, shown as a stock exchange. Bug reports and ideas are welcome as issues. Please report security issues by email to proost@bierkoers.nl, not in an issue.
