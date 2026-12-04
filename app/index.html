@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bierkoers</title>
+<meta name="description" content="De koers van een vaasje pils in jouw stad. Samen bijgehouden en vers gehouden.">
+<link rel="canonical" href="https://bierkoers.nl/">
+<!-- Voorbeeld bij delen (WhatsApp, iMessage, sociale media): plaatje og.png, 1200 x 630 -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Bierkoers">
+<meta property="og:title" content="Bierkoers">
+<meta property="og:description" content="De koers van een vaasje pils in jouw stad. Samen bijgehouden en vers gehouden.">
+<meta property="og:url" content="https://bierkoers.nl/">
+<meta property="og:image" content="https://bierkoers.nl/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Bierkoers: een glas met een stijgende koerslijn">
+<meta property="og:locale" content="nl_NL">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bierkoers">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#FFF6E0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E0E0E" media="(prefers-color-scheme: dark)">
+<!-- Eigen keuze voor licht of donker (Ik, Weergave) meteen toepassen, voordat de pagina getekend wordt -->
+<script>try{var s=localStorage.getItem("bierkoers-stand");if(s==="licht"||s==="donker")document.documentElement.dataset.theme=s==="donker"?"dark":"light"}catch(e){}</script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="map" aria-label="Kaart met kroegen"></div>
+
+<!-- Lichtkrant: de laatste koersen van de stad, zoals op een beurs -->
+<div id="ticker" aria-label="Lichtkrant met de laatste koersen">
+  <div class="ticker-raam"><div class="ticker-baan" id="tickerBaan"></div></div>
+</div>
+
+<button id="hud" class="glass" aria-live="polite" aria-label="Naar de beurs">
+  <span class="hud-ring"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" class="ring-bg"/><circle cx="18" cy="18" r="15" class="ring-fg" id="hudRing"/></svg><span class="hud-pct" id="hudPct">0%</span></span>
+  <span class="hud-tekst">
+    <span class="hud-koers"><span class="hud-label" id="hudLabel">Pilsindex</span> <b id="hudKoers">…</b> <span class="delta" id="hudDelta"></span></span>
+    <span class="hud-sub" id="hudSub">in kaart</span>
+  </span>
+</button>
+<div id="stadMenu" class="glass" role="menu" aria-label="Stad kiezen" hidden></div>
+
+<div id="modus" class="glass" role="group" aria-label="Welke kaart">
+  <button data-modus="samen" aria-pressed="false">Samen</button>
+  <button data-modus="koers" aria-pressed="true">Koers</button>
+  <button data-modus="mijn" aria-pressed="false">Mijn kaart</button>
+</div>
+<div id="legenda" class="glass">
+  <span><i class="lg af"></i>goedkoper</span><span><i class="lg idx"></i>index</span><span><i class="lg op"></i>duurder</span>
+</div>
+
+<button id="locate" class="glass mapbtn" aria-label="Naar mijn locatie">
+  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.2 2.3L12.5 20z"/></svg>
+</button>
+<!-- Guinness-stand: een extraatje naast het pilsspel -->
+<button id="guinness" class="glass mapbtn" aria-pressed="false" aria-label="Guinness-stand">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h10l-1.2 16.2A2 2 0 0 1 13.8 21h-3.6a2 2 0 0 1-2-1.8z"/><path d="M7.3 7h9.4" /><path d="M7.4 7h9.2l-.3 4H7.7z" fill="currentColor" stroke="none" opacity=".25"/></svg>
+</button>
+
+<section id="sheet" class="glass" data-detent="half">
+  <div class="grabber" id="grabber" aria-hidden="true"></div>
+  <nav id="tabs" role="tablist">
+    <button data-tab="kaart" aria-pressed="true">Kaart</button>
+    <button data-tab="beurs" aria-pressed="false">Beurs</button>
+    <button data-tab="rang" aria-pressed="false">Ranglijst</button>
+    <button data-tab="ik" aria-pressed="false" id="tabIk">Ik</button>
+  </nav>
+  <div id="body"></div>
+</section>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<div id="modal" class="laag" hidden>
+  <div class="laag-kaart glass" role="dialog" aria-modal="true" aria-labelledby="modalText">
+    <p id="modalText"></p>
+    <div class="btns">
+      <button type="button" class="btn" id="modalNee">Annuleer</button>
+      <button type="button" class="btn bad" id="modalJa">Doorgaan</button>
+    </div>
+  </div>
+</div>
+
+<!-- Teksten aanpassen (alleen voor beheerders) -->
+<div id="tekstBalk" hidden>
+  <span id="tekstUitleg">Tik op een tekst om hem aan te passen</span>
+  <button type="button" class="btn" id="tekstPauze" aria-pressed="false">Even bladeren</button>
+  <button type="button" class="btn primary" id="tekstKlaar">Klaar</button>
+</div>
+<div id="tekstEditor" class="laag" hidden>
+  <form class="laag-kaart glass form" id="tekstForm" role="dialog" aria-modal="true" aria-labelledby="tekstTitel">
+    <h2 id="tekstTitel">Tekst aanpassen</h2>
+    <label>Standaardtekst</label>
+    <p class="tekst-standaard" id="tekstStandaard"></p>
+    <label for="tekstNieuw">Jouw tekst</label>
+    <textarea id="tekstNieuw" rows="4" maxlength="2000"></textarea>
+    <p class="small muted">Een # staat voor een getal dat de app zelf invult, zoals een prijs of een aantal. Laat het veld leeg om de standaardtekst terug te zetten. De tekst verandert overal waar hij staat.</p>
+    <div class="btns">
+      <button type="button" class="btn" id="tekstAnnuleer">Annuleer</button>
+      <button type="button" class="btn" id="tekstStandaardKnop">Standaard terug</button>
+      <button type="submit" class="btn primary">Opslaan</button>
+    </div>
+  </form>
+</div>
+
+<div id="lightbox" hidden>
+  <button type="button" class="lightbox-sluit" id="lightboxSluit">Sluit</button>
+  <img id="lightboxImg" alt="Foto van de prijslijst">
+</div>
+
+<!-- Uitleg bij het eerste bezoek; later terug te vinden onder Ik -->
+<div id="intro" class="laag" hidden>
+  <div class="laag-kaart glass" role="dialog" aria-modal="true" aria-labelledby="introTitel">
+    <div class="intro-kop"><svg class="merklogo" viewBox="0 0 119.4 22" role="img" aria-label="Bierkoers"><g transform="scale(.275)" fill="none" stroke="var(--merk)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 10H53L48.6 70Q48.2 74 44.2 74H19.8Q15.8 74 15.4 70Z"/><polyline points="14.5 50 26 37 34 44 50.5 24"/></g><path transform="translate(24.6 18.6) scale(0.022)" fill="currentColor" d="M368 14Q301 14 265.0 -9.0Q229 -32 212 -60H194V0H70V-700H196V-439H214Q225 -457 243.5 -473.0Q262 -489 292.5 -499.5Q323 -510 368 -510Q428 -510 479.0 -480.5Q530 -451 561.0 -394.0Q592 -337 592 -256V-240Q592 -159 561.0 -102.0Q530 -45 479.0 -15.5Q428 14 368 14ZM330 -96Q388 -96 427.0 -133.5Q466 -171 466 -243V-253Q466 -325 427.5 -362.5Q389 -400 330 -400Q272 -400 233.0 -362.5Q194 -325 194 -253V-243Q194 -171 233.0 -133.5Q272 -96 330 -96Z M678.0 0V-496H804.0V0ZM741.0 -554Q707.0 -554 683.5 -576.0Q660.0 -598 660.0 -634Q660.0 -670 683.5 -692.0Q707.0 -714 741.0 -714Q776.0 -714 799.0 -692.0Q822.0 -670 822.0 -634Q822.0 -598 799.0 -576.0Q776.0 -554 741.0 -554Z M1140.0 14Q1066.0 14 1009.5 -17.5Q953.0 -49 921.5 -106.5Q890.0 -164 890.0 -242V-254Q890.0 -332 921.0 -389.5Q952.0 -447 1008.0 -478.5Q1064.0 -510 1138.0 -510Q1211.0 -510 1265.0 -477.5Q1319.0 -445 1349.0 -387.5Q1379.0 -330 1379.0 -254V-211H1018.0Q1020.0 -160 1056.0 -128.0Q1092.0 -96 1144.0 -96Q1197.0 -96 1222.0 -119.0Q1247.0 -142 1260.0 -170L1363.0 -116Q1349.0 -90 1322.5 -59.5Q1296.0 -29 1252.0 -7.5Q1208.0 14 1140.0 14ZM1019.0 -305H1251.0Q1247.0 -348 1216.5 -374.0Q1186.0 -400 1137.0 -400Q1086.0 -400 1056.0 -374.0Q1026.0 -348 1019.0 -305Z M1461.0 0V-496H1585.0V-440H1603.0Q1614.0 -470 1639.5 -484.0Q1665.0 -498 1699.0 -498H1759.0V-386H1697.0Q1649.0 -386 1618.0 -360.5Q1587.0 -335 1587.0 -282V0Z M1827.0 0V-700H1953.0V-313H1971.0L2135.0 -496H2299.0L2070.0 -256L2307.0 0H2145.0L1971.0 -197H1953.0V0Z M2597.0 14Q2523.0 14 2464.0 -16.0Q2405.0 -46 2371.0 -103.0Q2337.0 -160 2337.0 -240V-256Q2337.0 -336 2371.0 -393.0Q2405.0 -450 2464.0 -480.0Q2523.0 -510 2597.0 -510Q2671.0 -510 2730.0 -480.0Q2789.0 -450 2823.0 -393.0Q2857.0 -336 2857.0 -256V-240Q2857.0 -160 2823.0 -103.0Q2789.0 -46 2730.0 -16.0Q2671.0 14 2597.0 14ZM2597.0 -98Q2655.0 -98 2693.0 -135.5Q2731.0 -173 2731.0 -243V-253Q2731.0 -323 2693.5 -360.5Q2656.0 -398 2597.0 -398Q2539.0 -398 2501.0 -360.5Q2463.0 -323 2463.0 -253V-243Q2463.0 -173 2501.0 -135.5Q2539.0 -98 2597.0 -98Z M3169.0 14Q3095.0 14 3038.5 -17.5Q2982.0 -49 2950.5 -106.5Q2919.0 -164 2919.0 -242V-254Q2919.0 -332 2950.0 -389.5Q2981.0 -447 3037.0 -478.5Q3093.0 -510 3167.0 -510Q3240.0 -510 3294.0 -477.5Q3348.0 -445 3378.0 -387.5Q3408.0 -330 3408.0 -254V-211H3047.0Q3049.0 -160 3085.0 -128.0Q3121.0 -96 3173.0 -96Q3226.0 -96 3251.0 -119.0Q3276.0 -142 3289.0 -170L3392.0 -116Q3378.0 -90 3351.5 -59.5Q3325.0 -29 3281.0 -7.5Q3237.0 14 3169.0 14ZM3048.0 -305H3280.0Q3276.0 -348 3245.5 -374.0Q3215.0 -400 3166.0 -400Q3115.0 -400 3085.0 -374.0Q3055.0 -348 3048.0 -305Z M3490.0 0V-496H3614.0V-440H3632.0Q3643.0 -470 3668.5 -484.0Q3694.0 -498 3728.0 -498H3788.0V-386H3726.0Q3678.0 -386 3647.0 -360.5Q3616.0 -335 3616.0 -282V0Z M4062.0 14Q3965.0 14 3903.0 -28.0Q3841.0 -70 3828.0 -148L3944.0 -178Q3951.0 -143 3967.5 -123.0Q3984.0 -103 4008.5 -94.5Q4033.0 -86 4062.0 -86Q4106.0 -86 4127.0 -101.5Q4148.0 -117 4148.0 -140Q4148.0 -163 4128.0 -175.5Q4108.0 -188 4064.0 -196L4036.0 -201Q3984.0 -211 3941.0 -228.5Q3898.0 -246 3872.0 -277.0Q3846.0 -308 3846.0 -357Q3846.0 -431 3900.0 -470.5Q3954.0 -510 4042.0 -510Q4125.0 -510 4180.0 -473.0Q4235.0 -436 4252.0 -376L4135.0 -340Q4127.0 -378 4102.5 -394.0Q4078.0 -410 4042.0 -410Q4006.0 -410 3987.0 -397.5Q3968.0 -385 3968.0 -363Q3968.0 -339 3988.0 -327.5Q4008.0 -316 4042.0 -310L4070.0 -305Q4126.0 -295 4171.5 -278.5Q4217.0 -262 4243.5 -231.5Q4270.0 -201 4270.0 -149Q4270.0 -71 4213.5 -28.5Q4157.0 14 4062.0 14Z"/></svg></div>
+    <h2 id="introTitel">Wat kost een biertje?</h2>
+    <p>Samen houden we bij wat de goedkoopste pils van de tap kost in elke kroeg van de stad.</p>
+    <p class="tip"><b>Je hoeft geen vaasje te bestellen.</b> Drink je een speciaalbiertje? Kijk op de drankkaart of vraag aan de bar wat een vaasje pils kost, en geef dat door.</p>
+    <ul class="uitleg-lijst">
+      <li><i class="dot locked"></i>Grijs: hier weet nog niemand de prijs. Check in en geef hem door.</li>
+      <li><i class="mist-voorbeeld"></i>Mijn kaart: jouw eigen kaart. Elke kroeg waar je incheckt, speel je vrij.</li>
+      <li><i class="dot fresh"></i>Vers: in de laatste 30 dagen gecontroleerd.</li>
+      <li><i class="dot stale"></i>Wordt oud: 30 tot 90 dagen.</li>
+      <li><i class="dot old"></i>Oud: 90 dagen of langer. Controleren levert extra punten op.</li>
+      <li><i class="dot wacht"></i>Aan het wachten op bevestiging.</li>
+    </ul>
+    <p class="small muted">De Pilsindex is het gemiddelde van de stad.</p>
+    <div class="btns"><button type="button" class="btn primary" id="introOk">Naar de kaart</button></div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script type="module" src="kaartscan.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
